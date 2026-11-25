@@ -209,25 +209,49 @@ body.side-hidden .side { visibility: hidden; }
 .glass-group .icon-btn { width: 40px; height: 36px; border-radius: 980px; color: var(--ink); }
 .glass-group .icon-btn:hover { background: var(--btn-item-hover); color: var(--ink); }
 #app .toolbar { padding: 16px 24px 8px; }
+/* The glass UI standard shared with Photero and Lumen: every toolbar pill is the glass buttons' 44px.
+   Set outright rather than summed from padding and border, which rounds to 43px on scaled (e.g. 175%) screens.
+   Inner buttons stay 36px so the group doesn't grow past 44. */
+.glass-group.lg, .toolbar .btn-primary.lg { height: 44px; }
+/* The blue pill is built like the glass beside it (fill inside the same 1px edge), so it doesn't read larger at 44px */
+.toolbar .btn-primary.lg { border: 1px solid var(--btn-edge); background-clip: padding-box; box-shadow: inset 0 1px 0 var(--glass-hi); }
 
 .icon-btn.danger:hover { color: var(--danger); }
 .seg-glass { display: flex; gap: 2px; padding: 3px; border-radius: 980px; }
 .seg-glass button {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 980px;
-  font-size: 13px; font-weight: 600; color: var(--ink); transition: background .2s, color .2s;
+  font-size: 13px; font-weight: 600; color: var(--muted); transition: color .2s ease;
 }
 .seg-glass button svg { width: 16px; height: 16px; }
-.seg-glass button:hover { background: var(--btn-item-hover); }
+/* Like Lumen's Map picker: no hover fill, the label only darkens; the bubble alone marks the choice */
+.seg-glass button:hover { color: var(--ink); }
 .seg-glass button.active { color: var(--accent); }
-.seg-glass button.active:hover { background: none; }
-/* Sliding selection: one thumb glides between List and Map with a soft spring overshoot, like iOS segmented controls */
-.seg-glass button { position: relative; z-index: 1; }
-.seg-thumb {
-  position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: var(--tw, 0); border-radius: 980px;
-  background: var(--side-active); transform: translateX(var(--tx, 0)); pointer-events: none;
-  transition: transform .42s cubic-bezier(.3,1.3,.5,1), width .42s cubic-bezier(.3,1.3,.5,1);
-}
-.seg-thumb.instant { transition: none; }
+/* Liquid glass pill (ui.js liquidSeg), the same as Photero and Lumen: a bubble that springs between List and Map,
+   lifts into a magnifying lens while it travels and can be dragged or flicked */
+.seg-glass { position: relative; }
+.liquid { --thumb-a: .96; --thumb-drop: .96; --lens-hi: rgba(255,255,255,.5); --thumb-sh: rgba(0,0,0,.08); --lens-edge: rgba(255,255,255,.9); --thumb-rim: rgba(255,255,255,1); --seg-ink: var(--ink); --seg-on: var(--accent); }
+:root[data-theme="dark"] .liquid { --thumb-a: .2; --thumb-drop: .2; --lens-hi: rgba(255,255,255,.1); --thumb-sh: rgba(0,0,0,.35); --lens-edge: rgba(255,255,255,.16); --thumb-rim: rgba(255,255,255,.7); --seg-on: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .liquid { --thumb-a: .2; --thumb-drop: .2; --lens-hi: rgba(255,255,255,.1); --thumb-sh: rgba(0,0,0,.35); --lens-edge: rgba(255,255,255,.16); --thumb-rim: rgba(255,255,255,.7); --seg-on: #fff; } }
+.liquid > button { position: relative; z-index: 1; }
+.liquid > button.under { color: var(--seg-ink); }
+.liquid > button.active, .liquid > button.active:hover { color: var(--seg-on); }
+.liquid .bubble { position: absolute; left: 0; top: 3px; bottom: 3px; width: 0; border-radius: 999px; pointer-events: none; z-index: 2;
+  isolation: isolate; overflow: hidden; transform-origin: 50% 50%;
+  background: rgba(255,255,255,calc(var(--thumb-a) - var(--lift,0) * var(--thumb-drop)));
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--thumb-sh) calc((1 - var(--lift,0)) * 100%), transparent),
+    inset 0 0 0 calc(var(--lift,0) * 1px) var(--lens-edge),
+    inset 0 1px 0 rgba(255,255,255,calc(.6 + var(--lift,0) * .4));
+  will-change: transform, width; }
+.liquid .lens-view { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: 1; pointer-events: none; }
+.liquid .lens { position: absolute; display: flex; align-items: center; pointer-events: none; --lens-ink: var(--seg-on); }
+.liquid .lens > * { color: var(--lens-ink) !important; background: none !important; box-shadow: none !important; transition: none !important; flex: none; }
+.liquid .bubble::before { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 2; opacity: var(--lift,0);
+  background: radial-gradient(60% 45% at 30% 0%, var(--lens-hi), transparent 60%); }
+.liquid .bubble::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; z-index: 3; opacity: calc(.5 + var(--lift,0) * .5);
+  background: linear-gradient(160deg, var(--thumb-rim), transparent 35%, transparent 65%, var(--thumb-rim));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.liquid > button.active { touch-action: none; }
 /* Collapse-all stays in place in List view, greyed out, so the toolbar never shifts */
 .glass-group .icon-btn:disabled { opacity: .3; cursor: default; background: none; }
 .flow .glass-group .icon-btn[aria-pressed="true"] { color: var(--accent); }
@@ -493,7 +517,6 @@ body.side-hidden .side { visibility: hidden; }
   .head, .scroll, .flow-head, .flow-body { padding-left: 16px; padding-right: 16px; }
   .flow-head { gap: 16px; }
   #app .pager { right: 16px; bottom: 16px; }
-  .toolbar .btn-primary { height: 44px; }
   .phone-only { display: grid; }
   .flow .toolbar .desk-only { display: none; }
   .seg-glass button { width: 44px; padding: 0; justify-content: center; }
@@ -501,7 +524,6 @@ body.side-hidden .side { visibility: hidden; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { #app .side, .side-scrim { transition: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .seg-thumb { transition: none; }
   .fill .check, .fill .check svg path, .step::after, svg.links path.grow, .done-mark.just { animation: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {

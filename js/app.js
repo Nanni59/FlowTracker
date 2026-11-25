@@ -86,6 +86,8 @@ class App {
         this._darkMQ = matchMedia('(prefers-color-scheme: dark)');
         this._phoneMQ = matchMedia('(max-width: 760px)');
         this._reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+        // List/Map switch: the shared liquid glass pill (ui.js); a drag or flick onto the other segment picks it
+        this._seg = window.FT_liquidSeg(this.els.flow.querySelector('.seg-glass'), mode => this._setViewMode(mode));
         this._darkMQ.addEventListener('change', () => this.applyTheme());
         this.applyTheme();
         this.renderSidebar();
@@ -1351,7 +1353,7 @@ class App {
             b.classList.toggle('active', b.dataset.mode === mode);
             b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
         });
-        this._slideThumb();
+        this._seg.select(mode);
 
         // Collapse all: Map only (greyed out in List so the toolbar never shifts); label follows the state
         const ca = this.els.flow.querySelector('[data-collapse-all]');
@@ -1380,13 +1382,12 @@ class App {
         this.renderSidebar();   // status counts (In Progress / Completed) follow the ticks
     }
 
-    _slideThumb() {
-        const thumb = this.els.flow.querySelector('.seg-thumb');
-        const b = this.els.flow.querySelector(`[data-mode="${this.state.viewMode}"]`);
-        if (!thumb || !b || !b.offsetWidth) return;
-        thumb.style.setProperty('--tx', b.offsetLeft + 'px');
-        thumb.style.setProperty('--tw', b.offsetWidth + 'px');
-        if (thumb.classList.contains('instant')) requestAnimationFrame(() => requestAnimationFrame(() => thumb.classList.remove('instant')));
+    _setViewMode(mode) {
+        const fc = this._currentFc();
+        if (!fc || mode === this.state.viewMode) return;
+        this.state.viewMode = mode;
+        this._cancelPendingHide();
+        this.renderFlowchartCanvas(fc);
     }
 
     _nodeLabel(node, depth, seq) {
@@ -1582,14 +1583,7 @@ class App {
             const step = e.target.closest('[data-step]');
             if (step) { this.stepFlowchart(+step.dataset.step); return; }
             const mode = e.target.closest('[data-mode]');
-            if (mode) {
-                if (mode.dataset.mode !== this.state.viewMode) {
-                    this.state.viewMode = mode.dataset.mode;
-                    this._cancelPendingHide();
-                    this.renderFlowchartCanvas(fc);
-                }
-                return;
-            }
+            if (mode) { this._setViewMode(mode.dataset.mode); return; }
             if (e.target.closest('[data-eye]')) {
                 this.state.hideCompleted = !this.state.hideCompleted;
                 try { localStorage.setItem('flowtracker_hide_completed', String(this.state.hideCompleted)); } catch (_) {}
@@ -1660,7 +1654,7 @@ class App {
         // Refit the map once per frame while resizing, not once per resize event
         window.addEventListener('resize', () => {
             if (this._resizeRaf) return;
-            this._resizeRaf = requestAnimationFrame(() => { this._resizeRaf = 0; this._fitMap(); this._slideThumb(); });
+            this._resizeRaf = requestAnimationFrame(() => { this._resizeRaf = 0; this._fitMap(); });
         });
     }
 
