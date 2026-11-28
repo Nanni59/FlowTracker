@@ -16,13 +16,13 @@ const FT_FILTERS = {
 // generateFlowchartFromAI(): each has its own quota, so a model that is out of quota hands over to the next.
 const FT_MODELS = [
     { h: 'Free' },
-    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', note: 'Recommended', free: true },
-    { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', note: 'Previous Flash', free: true },
-    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', note: 'Fastest, highest daily limit', free: true },
-    { id: 'gemma-4-31b-it', name: 'Gemma 4 31B', note: 'Open model', free: true },
-    { id: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B', note: 'Open model, faster', free: true },
+    { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', free: true },
+    { id: 'gemini-3.6-flash', name: 'Gemini 3.6 Flash', free: true },
+    { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', free: true },
+    { id: 'gemma-4-31b-it', name: 'Gemma 4 31B', free: true },
+    { id: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B', free: true },
     { h: 'Paid' },
-    { id: 'gemini-4-argon', name: 'Gemini 4 Argon', note: 'Most capable, needs billing' }
+    { id: 'gemini-4-argon', name: 'Gemini 4 Argon' }
 ];
 const FT_AI_MAX_BYTES = 20 * 1024 * 1024;   // inline upload limit per file
 
@@ -546,8 +546,9 @@ class App {
         if (owner && owner.hasAttribute('aria-haspopup')) owner.setAttribute('aria-expanded', 'true');   // keeps a hover-only ⋯ shown
         menu.innerHTML = (head ? `<div class="menu-h">${this._escapeHtml(head)}</div>` : '') + clean.map((it, i) => it === 'sep' ? '<hr>'
             : `<button role="${it.checked === undefined ? 'menuitem' : 'menuitemradio'}"${it.checked === undefined ? '' : ` aria-checked="${it.checked}"`} data-mi="${i}" class="${it.danger ? 'danger' : ''}">${I[it.icon] || ''}${this._escapeHtml(it.label)}${it.checked ? `<span class="mi-check">${I.check}</span>` : ''}</button>`).join('');
+        menu.classList.remove('open'); void menu.offsetWidth;   // restarts the pop when one menu replaces another
         menu.classList.add('open');
-        const r = menu.getBoundingClientRect();
+        const r = { width: menu.offsetWidth, height: menu.offsetHeight };   // untransformed size; the pop starts at scale(.94)
         let left = Math.min(x, innerWidth - r.width - 8), top = Math.min(y, innerHeight - r.height - 8);
         if (anchor) { // below the button when it fits (toolbar, cards, sidebar rows), otherwise above it (sidebar footer)
             const above = anchor.bottom + 8 + r.height > innerHeight - 8 && anchor.top - r.height - 8 >= 8;
@@ -1865,10 +1866,9 @@ class App {
     _paintDD() {
         const btn = this._sheet('ai').querySelector('[data-dd]'), m = FT_MODELS.find(x => x.id === this._model) || FT_MODELS[1];
         btn.querySelector('[data-dd-name]').textContent = m.name;
-        btn.querySelector('[data-dd-note]').textContent = m.note;
         this.els.ddPop.innerHTML = FT_MODELS.map((x, i) => x.h
-            ? `${i ? '<hr>' : ''}<div class="dd-h" role="presentation">${x.h}</div>`
-            : `<button type="button" class="dd-opt${x.id === this._ddHl ? ' hl' : ''}" role="option" tabindex="-1" id="dd-${i}" aria-selected="${x.id === this._model}" data-opt="${x.id}">${this.I.check}<b>${this._escapeHtml(x.name)}</b><small>${this._escapeHtml(x.note)}</small></button>`).join('');
+            ? `<div class="dd-h" role="presentation">${x.h}</div>`
+            : `<button type="button" class="dd-opt${x.id === this._ddHl ? ' hl' : ''}" role="option" tabindex="-1" id="dd-${i}" aria-selected="${x.id === this._model}" data-opt="${x.id}"><span>${this._escapeHtml(x.name)}</span><span class="mi-check">${this.I.check}</span></button>`).join('');
         const hl = this.els.ddPop.querySelector('.dd-opt.hl');
         if (hl && this._ddOpen()) btn.setAttribute('aria-activedescendant', hl.id);
         else btn.removeAttribute('aria-activedescendant');
@@ -1891,13 +1891,16 @@ class App {
         this._paintDD();
         pop.scrollTop = 0;
         this._scrollDD();
+        // Placed like Lumen's Menu: left edge on the button, 8px below (above when it won't fit), at least the button's width
         const r = btn.getBoundingClientRect();
-        pop.style.width = r.width + 'px';
-        pop.style.left = r.left + 'px';
-        const h = pop.offsetHeight, below = innerHeight - r.bottom - 8;
-        const up = below < h && r.top > below;
-        pop.classList.toggle('up', up);
-        pop.style.top = Math.max(8, up ? r.top - h - 6 : r.bottom + 6) + 'px';
+        pop.style.minWidth = Math.max(224, r.width) + 'px';
+        const w = pop.offsetWidth, h = pop.offsetHeight;
+        const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+        let top = r.bottom + 8; if (top + h > innerHeight - 8) top = r.top - h - 8;
+        top = Math.max(8, Math.min(top, innerHeight - h - 8));
+        Object.assign(pop.style, { left: left + 'px', top: top + 'px' });
+        pop.style.setProperty('--ox', (r.left + r.width / 2 - left) + 'px');
+        pop.style.setProperty('--oy', (top < r.top ? h : 0) + 'px');
         btn.setAttribute('aria-expanded', 'true');
     }
 

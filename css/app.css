@@ -4,7 +4,7 @@
 :root {
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
   --bg: #f5f5f7; --surface: #ffffff; --ink: #1d1d1f; --muted: #6e6e73;
-  --accent: #2563eb; --accent-ink: #fff; --green: #248a3d; --green-fill: #34c759;
+  --accent: #2563eb; --accent-ink: #fff; --green: #248a3d; --green-fill: #0f9e0e;
   /* Fills behind white text keep the brand blue in both themes (5.2:1); red is the accessible system red (5.4:1) */
   --accent-fill: #2563eb; --accent-fill-hover: #1d4ed8; --danger: #d70015; --danger-fill: #d70015; --danger-fill-hover: #b80012;
   --sep: rgba(0,0,0,.08); --field: rgba(118,118,128,.06); --fill: rgba(118,118,128,.12); --fill-strong: rgba(118,118,128,.2);
@@ -14,12 +14,13 @@
   --btn-edge: rgba(0,0,0,.08); --btn-shadow: rgba(0,0,0,.05);
   --side-hover: rgba(120,120,128,.08); --side-active: rgba(120,120,128,.16);
   --line: rgba(0,0,0,.14); --check-ring: rgba(60,60,67,.35); --link: #d1d1d6;
+  --menu-glass: rgba(248,248,250,.84); --ease-spring: cubic-bezier(0.32, 0.72, 0, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #000; --surface: #1c1c1e; --ink: #f5f5f7; --muted: #a1a1a6;
-    --accent: #2997ff; --green: #30d158; --green-fill: #30d158; --danger: #ff453a;
+    --accent: #2997ff; --green: #30d158; --green-fill: #0f9e0e; --danger: #ff453a;
     --sep: rgba(255,255,255,.1); --field: rgba(118,118,128,.12); --fill: rgba(118,118,128,.24); --fill-strong: rgba(118,118,128,.34);
     --glass: rgba(44,44,48,.55); --glass-edge: rgba(255,255,255,.1); --glass-hi: rgba(255,255,255,.14);
     --glint: rgba(255,255,255,.08); --rim: rgba(255,255,255,.45);
@@ -27,12 +28,13 @@
     --btn-edge: rgba(255,255,255,.12); --btn-shadow: rgba(0,0,0,.3);
     --side-hover: rgba(255,255,255,.07); --side-active: rgba(255,255,255,.14);
     --line: rgba(255,255,255,.2); --check-ring: rgba(235,235,245,.4); --link: #48484a;
+    --menu-glass: rgba(36,36,38,.84);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #000; --surface: #1c1c1e; --ink: #f5f5f7; --muted: #a1a1a6;
-  --accent: #2997ff; --green: #30d158; --green-fill: #30d158; --danger: #ff453a;
+  --accent: #2997ff; --green: #30d158; --green-fill: #0f9e0e; --danger: #ff453a;
   --sep: rgba(255,255,255,.1); --field: rgba(118,118,128,.12); --fill: rgba(118,118,128,.24); --fill-strong: rgba(118,118,128,.34);
   --glass: rgba(44,44,48,.55); --glass-edge: rgba(255,255,255,.1); --glass-hi: rgba(255,255,255,.14);
   --glint: rgba(255,255,255,.08); --rim: rgba(255,255,255,.45);
@@ -40,6 +42,7 @@
   --btn-edge: rgba(255,255,255,.12); --btn-shadow: rgba(0,0,0,.3);
   --side-hover: rgba(255,255,255,.07); --side-active: rgba(255,255,255,.14);
   --line: rgba(255,255,255,.2); --check-ring: rgba(235,235,245,.4); --link: #48484a;
+  --menu-glass: rgba(36,36,38,.84);
   color-scheme: dark;
 }
 
@@ -429,52 +432,42 @@ body.side-hidden .side { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) { .sheet, .scrim { transition: none; } .spinner { animation-duration: 2s; } }
 
-/* ---------- Context menu (right-click) ----------
-   macOS-style menu: translucent surface, 32px rows, soft grey highlight (no accent fill), red for destructive. */
-.menu {
-  position: fixed; z-index: 210; min-width: 224px; max-width: 280px; padding: 6px; border-radius: 14px;
-  background: color-mix(in srgb, var(--surface) 86%, transparent); border: 1px solid var(--sep);
-  backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
-  font-size: 14px; opacity: 0; visibility: hidden; transform: scale(.97); transform-origin: var(--ox, 0) var(--oy, 0);
-  transition: opacity .12s, transform .12s, visibility 0s .12s;
+/* ---------- Menus and pop-ups (Lumen's menu) ----------
+   Ported from Lumen (ui/src/styles/shell.css .menu, lumen.css .select-btn): frosted --menu-glass, 13px type, 32px rows,
+   soft grey highlight, the current choice ticked on the right, and a spring "pop" (scale + blur) as it opens.
+   Lumen's --pop-shadow is left out: FlowTracker allows no drop shadows. */
+.menu, .dd-pop {
+  position: fixed; z-index: 210; min-width: 224px; max-width: 300px; max-height: min(70vh, 560px); overflow-y: auto; padding: 5px; border-radius: 14px;
+  background: var(--menu-glass); border: 1px solid var(--btn-edge);
+  backdrop-filter: blur(28px) saturate(140%); -webkit-backdrop-filter: blur(28px) saturate(140%);
+  font-size: 13px; visibility: hidden; transform-origin: var(--ox, 0) var(--oy, 0);
 }
-.menu.open { opacity: 1; visibility: visible; transform: none; transition: opacity .12s, transform .12s; }
-.menu-h { padding: 6px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; text-align: left; white-space: nowrap; }
+.menu.open, .dd-pop.open { visibility: visible; animation: ft-pop .32s var(--ease-spring) both; }
+@keyframes ft-pop { from { opacity: 0; transform: scale(.94); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+.menu-h, .dd-h { padding: 6px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu button, .dd-opt { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; text-align: left; white-space: nowrap; }
 .menu button svg { width: 16px; height: 16px; color: var(--muted); }
-.menu button:hover, .menu button:focus-visible { background: var(--btn-item-hover); outline: none; }
+.menu button:hover, .menu button:focus-visible, .dd-opt:hover, .dd-opt.hl { background: var(--btn-item-hover); outline: none; }
 .menu button.danger, .menu button.danger svg { color: var(--danger); }
-.menu hr { border: 0; height: 1px; background: var(--sep); margin: 5px 10px; }
+.menu hr { border: 0; height: 1px; background: var(--sep); margin: 4px 10px; }
+.menu .mi-check, .dd-opt .mi-check { margin-left: auto; padding-left: 16px; display: inline-flex; }
+.menu button .mi-check svg, .dd-opt .mi-check svg { width: 14px; height: 14px; color: var(--accent); }
+.dd-opt .mi-check { visibility: hidden; }
+.dd-pop.open .dd-opt[aria-selected="true"] .mi-check { visibility: visible; }   /* scoped: a visible child would show through the closed pop-up */
+.dd-opt + .dd-h { margin-top: 4px; border-top: 1px solid var(--sep); padding-top: 10px; }
+@media (prefers-reduced-transparency: reduce) { .menu, .dd-pop { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; } }
 
-/* Pop-up button (model picker): the field shows the choice; a listbox opens beneath it with a tick on the current one */
+/* Pop-up button (model picker): Lumen's select capsule. Opens the menu above, ticked on the current model */
 .dd {
-  width: 100%; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 14px; border-radius: 12px;
-  background: var(--field); border: 1px solid transparent; text-align: left; transition: border-color .15s, background .15s;
+  align-self: flex-start; max-width: 100%; height: 36px; min-width: 120px; display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 10px 0 14px; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: 13px; font-weight: 500; text-align: left; transition: background .15s ease;
 }
-.dd:hover { background: var(--fill); }
-.dd[aria-expanded="true"], .dd:focus-visible { border-color: var(--accent); background: var(--surface); outline: none; }
-.dd-val { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
-.dd-name { font-size: 15px; font-weight: 500; }
-.dd-note { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-.dd-chev svg { width: 16px; height: 16px; color: var(--muted); }
+.dd:hover, .dd[aria-expanded="true"] { background: var(--fill-strong); }
+.dd:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dd-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dd-chev { flex: none; display: grid; place-items: center; }
-.dd-pop {
-  position: fixed; z-index: 215; padding: 6px; border-radius: 14px; max-height: 320px; overflow-y: auto;
-  background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--sep);
-  backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
-  opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.98); transform-origin: top center;
-  transition: opacity .14s, transform .18s cubic-bezier(.2,.8,.2,1), visibility 0s .18s;
-}
-.dd-pop.up { transform-origin: bottom center; }
-.dd-pop.open { opacity: 1; visibility: visible; transform: none; transition: opacity .14s, transform .18s cubic-bezier(.2,.8,.2,1); }
-.dd-h { padding: 8px 10px 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
-.dd-opt { display: grid; grid-template-columns: 16px 1fr; align-items: center; column-gap: 10px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; }
-.dd-opt svg { width: 14px; height: 14px; color: var(--accent); opacity: 0; }
-.dd-opt[aria-selected="true"] svg { opacity: 1; }
-.dd-opt b { font-size: 14px; font-weight: 500; }
-.dd-opt small { grid-column: 2; font-size: 12px; color: var(--muted); }
-.dd-opt:hover, .dd-opt.hl { background: var(--btn-item-hover); }
-.dd-pop hr { border: 0; height: 1px; background: var(--sep); margin: 5px 10px; }
+.dd-chev svg { width: 14px; height: 14px; color: var(--muted); transition: transform .2s var(--ease-out); }
+.dd[aria-expanded="true"] .dd-chev svg { transform: rotate(180deg); }
 
 /* Flowchart title: click to rename in place */
 .flow-head h1[contenteditable] { cursor: text; border-radius: 10px; padding: 0 8px; margin-left: -8px; outline: none; transition: background .15s; }
@@ -492,7 +485,7 @@ body.side-hidden .side { visibility: hidden; }
 .toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .2s, transform .3s cubic-bezier(.2,.8,.2,1); }
 .toast svg { width: 18px; height: 18px; color: var(--green-fill); }
 .chips button.none .dot { background: none; border: 1.5px dashed var(--muted); }
-@media (prefers-reduced-motion: reduce) { .menu, .toast { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .menu, .toast { transition: none; } .menu.open, .dd-pop.open { animation: none; } }
 /* Small icon buttons keep their look but get a 44px hit area */
 .glass-group .icon-btn, .seg-glass button { position: relative; }
 .glass-group .icon-btn::after, .seg-glass button::after { content: ''; position: absolute; inset: -4px -2px; }
