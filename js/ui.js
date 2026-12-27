@@ -113,12 +113,14 @@ document.addEventListener('pointerout', e => {
   const el = lgOf(e);
   if (el && !el.contains(e.relatedTarget)) { const j = jelly(el); j.pressed = false; drive(j, { x: 0, y: 0, sx: 1, sy: 1 }); }
 });
+// Liquid segmented pills (.liquid) never move when pressed, as in Corlane: no press squeeze, no release wobble.
+const pressOf = e => { const el = lgOf(e); return el && !el.classList.contains('liquid') ? el : null; };
 document.addEventListener('pointerdown', e => {
-  const el = lgOf(e); if (!el) return;
+  const el = pressOf(e); if (!el) return;
   const j = jelly(el); j.pressed = true; follow(el, e);
 });
 document.addEventListener('pointerup', e => {
-  const el = lgOf(e); if (!el) return;
+  const el = pressOf(e); if (!el) return;
   const j = jelly(el), c = cfg(el);
   j.pressed = false;
   // release kick: the jelly wobble (an even pop for round buttons so they never go oval)
@@ -279,12 +281,12 @@ function liquidSeg(root, onPick) {
     const x = localX(e);
     drag = { x0: x, c0: (S.L + S.R) / 2, cx: (S.L + S.R) / 2, w: S.R - S.L, wv: 0, hist: [{ x, t: performance.now() }], moved: false };
     try { root.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
-    T.lift = 1; kick();
+    // no lift on press: the bubble only turns into the lens once the drag really moves (below)
   };
   const onMove = e => {
     if (!drag) return;
     const x = localX(e), dx = x - drag.x0;
-    if (Math.abs(dx) > 6) drag.moved = true;
+    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; T.lift = 1; kick(); }
     const all = items(), first = all[0], lastB = all[all.length - 1];
     const min = first.offsetLeft + first.offsetWidth / 2, max = lastB.offsetLeft + lastB.offsetWidth / 2;
     let cx = drag.c0 + dx;
@@ -305,7 +307,7 @@ function liquidSeg(root, onPick) {
     items().forEach(x => x.classList.remove('under'));
     V.L = V.R = clamp(vel, -900, 900);                 // hand the pointer's velocity to the springs (a flick, not a throw)
     const changed = b && b.dataset.v !== value;
-    if (b) { value = b.dataset.v; const r = rectOf(b); T.L = r.L; T.R = r.R; T.lift = 1; kick(); }
+    if (b) { value = b.dataset.v; const r = rectOf(b); T.L = r.L; T.R = r.R; if (d.moved || changed) T.lift = 1; kick(); }
     if (changed) onPick(value);
     if (d.moved) { suppress = true; setTimeout(() => { suppress = false; }, 0); }   // the drag's own click must not re-pick
   };
