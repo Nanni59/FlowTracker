@@ -147,15 +147,20 @@ class App {
     // Number each role independently in depth-first display order. Numbers are
     // derived at render time, so moving nodes immediately updates both views
     // without storing presentation data in the flowchart JSON.
+    // Only nodes on screen are counted, so hiding completed items renumbers the rest from 1.
+    // `fullLabel` counts everything: it matches a number typed into a title ("Phase 2: Build").
     _buildNodeSequenceNumbers(nodes) {
-        const counters = new Map();
+        const counters = new Map(), fullCounters = new Map();
+        const next = (map, key) => { map.set(key, (map.get(key) || 0) + 1); return map.get(key); };
         const sequence = new Map();
         const walk = (arr, depth) => (arr || []).forEach(node => {
             const isContainer = this._isContainer(node);
             const typeName = this._nodeTypeName(depth, isContainer);
-            const number = (counters.get(typeName) || 0) + 1;
-            counters.set(typeName, number);
-            sequence.set(node.id, { typeName, number, label: `${typeName} ${number}` });
+            const fullLabel = `${typeName} ${next(fullCounters, typeName)}`;
+            if (this._isVisible(node)) {
+                const number = next(counters, typeName);
+                sequence.set(node.id, { typeName, number, label: `${typeName} ${number}`, fullLabel });
+            }
             if (isContainer) walk(node.children, depth + 1);
         });
         walk(nodes, 0);
@@ -205,12 +210,19 @@ class App {
         return null;
     }
 
+    // The nearest sibling on screen in that direction, or -1. Hidden completed items are skipped:
+    // swapping places with one would look like nothing happened.
+    _moveTarget(siblings, index, dir) {
+        for (let i = index + dir; i >= 0 && i < siblings.length; i += dir) if (this._isVisible(siblings[i])) return i;
+        return -1;
+    }
+
     _moveNode(fc, id, dir) {
         const found = this._findNode(fc.phases, id);
         if (!found) return;
         const { parentArray, index } = found;
-        const target = index + dir;
-        if (target < 0 || target >= parentArray.length) return;
+        const target = this._moveTarget(parentArray, index, dir);
+        if (target < 0) return;
         const [moved] = parentArray.splice(index, 1);
         parentArray.splice(target, 0, moved);
         this.library.saveData();
@@ -756,8 +768,11 @@ class App {
     // Nodes to draw: everything, or (when completed items are hidden) only unfinished ones,
     // plus anything still in its brief "just checked" window.
     _visibleNodes(nodes) {
-        if (!this.state.hideCompleted) return nodes || [];
-        return (nodes || []).filter(n => !this._isComplete(n) || this._hasPendingHide(n));
+        return (nodes || []).filter(n => this._isVisible(n));
+    }
+
+    _isVisible(node) {
+        return !this.state.hideCompleted || !this._isComplete(node) || this._hasPendingHide(node);
     }
 
     _hasPendingHide(node) {
@@ -829,8 +844,8 @@ class App {
 
         const upLabel = isTopLevel ? `Move ${typeName} Left` : `Move ${typeName} Up`;
         const downLabel = isTopLevel ? `Move ${typeName} Right` : `Move ${typeName} Down`;
-        if (index > 0) items.push({ label: upLabel, icon: isTopLevel ? 'left' : 'up', run: () => this._moveNode(fc, nodeId, -1) });
-        if (index < parentArray.length - 1) items.push({ label: downLabel, icon: isTopLevel ? 'right' : 'down', run: () => this._moveNode(fc, nodeId, 1) });
+        if (this._moveTarget(parentArray, index, -1) >= 0) items.push({ label: upLabel, icon: isTopLevel ? 'left' : 'up', run: () => this._moveNode(fc, nodeId, -1) });
+        if (this._moveTarget(parentArray, index, 1) >= 0) items.push({ label: downLabel, icon: isTopLevel ? 'right' : 'down', run: () => this._moveNode(fc, nodeId, 1) });
 
         items.push('sep');
 
@@ -1394,7 +1409,7 @@ class App {
     _nodeLabel(node, depth, seq) {
         const s = seq.get(node.id);
         const label = s ? s.label : this._nodeTypeName(depth, this._isContainer(node));
-        return { label, title: this._displayNodeTitle(node.title, label) };
+        return { label, title: this._displayNodeTitle(node.title, s ? s.fullLabel : label) };
     }
 
     _countText(node) {
